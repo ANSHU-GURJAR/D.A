@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elite AI | Neural Arranger</title>
+    <!-- PDF.js library for reading PDFs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- jsPDF library for creating PDFs -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Particles.js library for interactive background -->
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <style>
+        :root {
+            --bg: #030712;
+            --neon: #00f2ff;
+            --glass: rgba(17, 24, 39, 0.75);
+            --gradient: linear-gradient(135deg, #1e3a8a, #4f46e5);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            margin: 0;
+            padding: 40px 20px;
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Interactive Particle Background */
+        #particles-js {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: -1;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 40px;
+            border-radius: 25px;
+            display: inline-block;
+            box-shadow: 0 0 40px rgba(0, 242, 255, 0.15);
+            max-width: 850px;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Heading Animation */
+        @keyframes neonGlow {
+            0% {
+                text-shadow: 0 0 5px rgba(0, 242, 255, 0.2), 0 0 10px rgba(0, 242, 255, 0.2);
+                transform: scale(1);
+            }
+            50% {
+                text-shadow: 0 0 20px rgba(0, 242, 255, 0.6), 0 0 30px rgba(0, 242, 255, 0.4);
+                transform: scale(1.02);
+            }
+            100% {
+                text-shadow: 0 0 5px rgba(0, 242, 255, 0.2), 0 0 10px rgba(0, 242, 255, 0.2);
+                transform: scale(1);
+            }
+        }
+
+        h2 {
+            color: var(--neon);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-size: 32px;
+            margin-bottom: 8px;
+            font-weight: 800;
+            animation: neonGlow 3s infinite ease-in-out;
+        }
+
+        p {
+            color: var(--text-muted);
+            margin-bottom: 25px;
+            font-size: 16px;
+        }
+
+        input[type="text"], input[type="file"], select {
+            width: 90%;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            font-size: 15px;
+            background-color: rgba(0, 0, 0, 0.3);
+            color: var(--text-main);
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]:focus, select:focus {
+            border-color: var(--neon);
+            outline: none;
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.3);
+        }
+
+        .label-group {
+            text-align: left;
+            width: 90%;
+            margin: 0 auto;
+            font-weight: bold;
+            font-size: 14px;
+            color: var(--text-muted);
+            padding-left: 5px;
+        }
+
+        #previewImg {
+            max-width: 70%;
+            max-height: 220px;
+            margin-top: 15px;
+            border-radius: 10px;
+            display: none;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .file-info {
+            color: var(--neon);
+            font-size: 14px;
+            margin-top: 8px;
+            font-weight: bold;
+        }
+
+        .btn-group {
+            margin-top: 25px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            border: none;
+            padding: 15px 30px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: 0.4s;
+            text-transform: uppercase;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .btn-ai {
+            background: var(--gradient);
+            color: white;
+        }
+
+        .btn-ai:hover {
+            box-shadow: 0 0 25px var(--neon);
+            transform: scale(1.05);
+        }
+
+        .btn-pdf {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50px;
+        }
+
+        .btn-pdf:hover {
+            background-color: #ef4444;
+            color: white;
+            border-color: #ef4444;
+            transform: scale(1.05);
+        }
+
+        #status {
+            font-weight: bold;
+            color: var(--neon);
+            margin-top: 20px;
+            min-height: 24px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            font-size: 15px;
+        }
+
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid var(--neon);
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            animation: spin 1s linear infinite;
+            display: none;
+        }
+
+        textarea {
+            width: 90%;
+            height: 400px;
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 15px;
+            line-height: 1.8;
+            text-align: left;
+            background-color: rgba(0, 0, 0, 0.5);
+            color: var(--neon);
+            resize: vertical;
+            font-family: monospace;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Interactive Particle Background -->
+    <div id="particles-js"></div>
+
+    <div class="container">
+        <h2>Neural Document Arranger</h2>
+        <p>Bina kisi extra heading ke exact original text extract karega.</p>
+
+        <!-- API Key input box is empty for security on GitHub -->
+        <input type="text" id="apiKey" placeholder="Apni Google Gemini API Key yahan dalein..." required>
+        
+        <div class="label-group">Bhasha Chunein:</div>
+        <select id="langChoice">
+            <option value="Hindi / Sanskrit">Hindi / Sanskrit (Original)</option>
+            <option value="English">English</option>
+            <option value="Translate to English">Translate to English</option>
+        </select>
+
+        <input type="file" id="fileInput" accept="image/*, application/pdf">
+        <div id="fileInfo" class="file-info"></div>
+        <img id="previewImg" alt="Preview">
+        
+        <div class="btn-group">
+            <button class="btn btn-ai" onclick="processFileWithAI()">Extract & Arrange</button>
+            <button class="btn btn-pdf" onclick="generatePDF()">Download PDF</button>
+        </div>
+        
+        <div id="status">
+            <div class="spinner" id="spinner"></div>
+            <span id="statusText"></span>
+        </div>
+        
+        <h3>Exact Original Text:</h3>
+        <textarea id="outputBox" placeholder="Original file ka text yahan aayega..."></textarea>
+    </div>
+
+    <script>
+        // Cursor-interactive Particle Background Setup
+        particlesJS("particles-js", {
+            "particles": {
+                "number": { "value": 80, "density": { "enable": true, "value_area": 800 } },
+                "color": { "value": "#00f2ff" },
+                "shape": { "type": "circle" },
+                "opacity": { "value": 0.5, "random": true },
+                "size": { "value": 3, "random": true },
+                "line_linked": {
+                    "enable": true,
+                    "distance": 150,
+                    "color": "#00f2ff",
+                    "opacity": 0.3,
+                    "width": 1
+                },
+                "move": { "enable": true, "speed": 2, "direction": "none", "out_mode": "out" }
+            },
+            "interactivity": {
+                "detect_on": "canvas",
+                "events": {
+                    "onhover": { "enable": true, "mode": "repulse" },
+                    "onclick": { "enable": true, "mode": "push" }
+                }
+            }
+        });
+
+        const fileInput = document.getElementById('fileInput');
+        const previewImg = document.getElementById('previewImg');
+        const spinner = document.getElementById('spinner');
+        const statusText = document.getElementById('statusText');
+        const fileInfo = document.getElementById('fileInfo');
+        let fileData = null; 
+
+        fileInput.addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            previewImg.style.display = 'none';
+            document.getElementById('outputBox').value = "";
+            fileData = null;
+
+            statusText.innerText = "File upload ho rahi hai...";
+            fileInfo.innerText = `Selected: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const base64Content = e.target.result.split(',')[1];
+                const mimeType = file.type || (file.name.endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+
+                fileData = {
+                    mimeType: mimeType,
+                    data: base64Content
+                };
+
+                if (mimeType.startsWith('image/')) {
+                    previewImg.src = e.target.result;
+                    previewImg.style.display = 'inline-block';
+                }
+
+                statusText.innerText = "File ready hai! 'Extract & Arrange' dabayein.";
+            };
+            reader.readAsDataURL(file);
+        });
+
+        async function fetchWithRetry(url, options, retries = 3, delay = 15000) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    const data = await response.json();
+                    
+                    if (response.ok) return data;
+                    
+                    if (response.status === 429 || (data.error && data.error.code === 429)) {
+                        statusText.innerText = `Quota full. Auto-retrying in ${delay / 1000}s... (${i + 1}/${retries})`;
+                        await new Promise(r => setTimeout(r, delay));
+                        delay *= 1.5;
+                        continue;
+                    }
+                    
+                    throw new Error(data.error ? data.error.message : "API Error");
+                } catch (error) {
+                    if (i === retries - 1) throw error;
+                    await new Promise(r => setTimeout(r, delay));
+                }
+            }
+        }
+
+        async function processFileWithAI() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const langChoice = document.getElementById('langChoice').value;
+            const outputBox = document.getElementById('outputBox');
+
+            if (!apiKey) { alert("Pehle API Key dalein!"); return; }
+            if (!fileData) { alert("Pehle koi PDF ya Image file select karein!"); return; }
+
+            statusText.innerText = "AI file ko strict format mein scan kar raha hai...";
+            spinner.style.display = 'block';
+            outputBox.value = "";
+
+            const apiURL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${apiKey}`;
+
+            const promptText = `Aapko is document (PDF/Image) ka exact text 'Word-to-Word' extract karna hai. 
+            RULES:
+            1. **Strict Transcription:** Sirf aur sirf wahi text likhein jo image/PDF mein print hai.
+            2. **No Extra Headings:** Apni taraf se koi bhi nayi heading, summary, ya numbering add mat karna agar wo original file mein nahi hai.
+            3. **No Editing:** Content ko apni taraf se rewrite mat karna.
+            4. **Language:** ${langChoice}.`;
+
+            const requestBody = {
+                contents: [{
+                    parts: [
+                        { text: promptText },
+                        {
+                            inline_data: {
+                                mime_type: fileData.mimeType,
+                                data: fileData.data
+                            }
+                        }
+                    ]
+                }]
+            };
+
+            try {
+                const data = await fetchWithRetry(apiURL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(requestBody)
+                });
+
+                spinner.style.display = 'none';
+
+                if (data.candidates && data.candidates[0].content.parts[0].text) {
+                    outputBox.value = data.candidates[0].content.parts[0].text;
+                    statusText.innerText = "Exact text successfully nikal liya gaya hai!";
+                } else {
+                    statusText.innerText = "Error: " + (data.error ? data.error.message : "AI se response nahi mila.");
+                }
+            } catch (error) {
+                spinner.style.display = 'none';
+                statusText.innerText = "Error: " + error.message;
+            }
+        }
+
+        function generatePDF() {
+            const text = document.getElementById('outputBox').value.trim();
+            if (!text) { alert("Pehle text extract karein!"); return; }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text(doc.splitTextToSize(text, 180), 15, 15);
+            doc.save("exact_original_notes.pdf");
+        }
+    </script>
+</body>
+</html>
